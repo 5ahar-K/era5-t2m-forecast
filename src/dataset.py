@@ -14,6 +14,8 @@ class ERA5Dataset(Dataset):
                   .values)
         self.history = history
         self.lead = lead_steps
+        # valid time of each sample's target, used to line up with the baselines
+        self.target_times = norm.time.values[history - 1 + lead_steps:]
 
     def __len__(self):
         # lose (history - 1) steps at the start (no past) and `lead` at the end (no target)

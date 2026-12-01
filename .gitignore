@@ -18,3 +18,6 @@ checkpoints/
 
 # Notebooks
 .ipynb_checkpoints/
+
+# Smoke-test outputs (only full-run results are committed)
+results/small/

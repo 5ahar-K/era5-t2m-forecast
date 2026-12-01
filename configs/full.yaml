@@ -7,3 +7,14 @@ data:
   val:   ["2016-01-01", "2017-12-31"]
   test:  ["2018-01-01", "2019-12-31"]
   cache: data/era5_europe_full.nc
+train:
+  history: 3          # input steps: t-12h, t-6h, t
+  lead_steps: 4       # 4 x 6h = 24h ahead
+  hidden: 64
+  n_layers: 5
+  batch_size: 64
+  lr: 0.001
+  epochs: 30
+  patience: 5         # early stopping
+  seed: 0
+  members: 5         # ensemble size (seeds seed..seed+members-1)

@@ -41,6 +41,16 @@ def compute_stats(anom, train_period):
 def normalise(anom, mean, std):
     return (anom - mean) / std
 
+
+def prepare(cfg):
+    """Full pipeline from the cached file. Every statistic comes from the train period."""
+    d = cfg["data"]
+    ds = xr.open_dataset(d["cache"]).load()
+    clim = compute_climatology(ds, d["train"])
+    anom = compute_anomalies(ds, clim)
+    mean, std = compute_stats(anom, d["train"])
+    return ds, clim, anom, mean, std, normalise(anom, mean, std)
+
 if __name__ == "__main__":
     import yaml
 

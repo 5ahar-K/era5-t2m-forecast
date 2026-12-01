@@ -1,0 +1,163 @@
+# 24-hour 2 m temperature forecasts over Europe from ERA5
+
+**Question:** can a small CNN, trained on 16 years of reanalysis, forecast 2 m temperature
+24 hours ahead better than persistence and climatology? And can a seed ensemble say
+how uncertain each forecast is?
+
+## Data
+
+- **Source:** ERA5 from [WeatherBench 2](https://weatherbench2.readthedocs.io), the
+  1.5° (240×121), 6-hourly Zarr store. It's open access and read straight from Google
+  Cloud with xarray.
+- **Region:** Europe, 35–71°N and 15°W–40°E, giving a 24 × 37 grid.
+- **Variables:**
+  - 2 m temperature (the target);
+  - 500 hPa geopotential (large-scale flow);
+  - 850 hPa temperature (lower-atmosphere air mass).
+- **Split by time, never at random:**
+
+| Split | Period |
+|---|---|
+| train | 2000–2015 |
+| validation | 2016–2017 |
+| test | 2018–2019 |
+
+## Method
+
+1. **Climatology.** Mean per (month, hour of day) and grid cell, computed from the
+   training years only.
+2. **Anomalies.** Each value minus its climatology, so the model learns departures
+   from normal rather than the seasonal and daily cycles.
+3. **Normalisation.** Each variable is scaled with its training-set mean and standard
+   deviation.
+4. **Samples.**
+   - Input: anomalies of the 3 variables at t−12h, t−6h and t, giving 9 channels.
+   - Target: the t2m anomaly at t+24h.
+   - Samples are built per split, so none crosses a split boundary.
+5. **Model.** A 5-layer CNN: 3×3 convolutions with 64 channels, then a 1×1 output
+   layer. It has 153k parameters and a receptive field of about 16°.
+6. **Training.**
+   - MSE loss and Adam (lr 1e-3).
+   - Early stopping on validation loss, with patience 5.
+   - Fixed seeds and a checkpoint every epoch, so training can resume after a
+     disconnect.
+7. **Uncertainty.** An ensemble of 5 CNNs that differ only in random seed.
+8. **Evaluation**, on the test set, latitude-weighted (cos φ):
+   - RMSE;
+   - anomaly correlation (ACC);
+   - CRPS;
+   - spread-skill ratio;
+   - rank histogram.
+
+   The baselines are:
+   - **Persistence:** t2m at t+24h equals t2m at t.
+   - **Climatology:** the training-period normal for the target's month and hour.
+
+### Avoiding leakage
+
+- **Training-only statistics.** The climatology, mean and std all come from the
+  training years. `tests/test_data.py` checks that changing val/test data leaves them
+  unchanged.
+- **Separate datasets per split.** Each split gets its own Dataset, so a 24 h target
+  never comes from a different split than its input.
+- **Untouched test set.** The best epoch is chosen on validation loss; the test set is
+  only used once, in `evaluate.py`.
+
+## Results
+
+### Full run (2018–2019 test set)
+
+> **To fill in after the Colab run:** replace this block with the contents of
+> `results/full/metrics.md`.
+
+| | |
+|---|---|
+| ![](results/full/lead_time.png) | ![](results/full/rank_histogram.png) |
+| ![](results/full/rmse_map.png) | |
+
+### Smoke test (pipeline check only)
+
+`configs/small.yaml` trains on January–March 2015 for 2 epochs with 2 members, and
+tests on January 2018 (118 forecasts). It shows the pipeline runs end to end. With
+this little data, the numbers say nothing about skill.
+
+| Forecast | RMSE (K) | ACC | CRPS (K) |
+|---|---|---|---|
+| Persistence | 2.504 | 0.678 | 1.789 |
+| Climatology | 3.228 | n/a | 2.426 |
+| CNN (single model, seed 0) | 2.389 | 0.668 | 1.767 |
+| CNN ensemble (2 members) | 2.482 | 0.654 | 1.717 |
+
+The spread-skill ratio is 0.25, so the ensemble is far too confident.
+
+### How to read the scores
+
+- **RMSE (K):** the typical size of the error. Lower is better.
+- **ACC:** the correlation between forecast and observed anomalies. 1 is perfect and
+  0 means no skill beyond climatology. It is undefined for climatology itself, whose
+  anomaly is always 0.
+- **CRPS (K):** RMSE's counterpart for probabilistic forecasts. It rewards an
+  ensemble that is both accurate and appropriately spread. For a single forecast it
+  equals the MAE, so all rows can be compared directly.
+- **Spread-skill ratio:** ensemble spread divided by the ensemble-mean error. 1 means
+  the spread matches the actual errors; below 1 means over-confident.
+- **Rank histogram:** where the truth falls among the sorted members. Flat is
+  calibrated; a U shape means too little spread.
+- **The zig-zag in the persistence curve:** that's the daily cycle. Persistence at 24 h
+  and 48 h copies the same time of day, so it beats persistence at 18 h or 30 h.
+
+## Limitations
+
+- **One lead time.** The CNN only forecasts +24h. The lead-time plot shows the baselines
+  from 6 to 72 h, but the model is a single point on it.
+- **Seed ensembles are usually under-dispersive.** All members see the same input, so
+  their spread reflects only model uncertainty, not uncertainty in the initial state.
+  A spread-skill ratio below 1 is expected.
+- **Coarse grid, no geography inputs.** At 1.5° resolution, with no orography or
+  land–sea mask, the model can't resolve coasts or mountains. The error map shows
+  where this hurts most.
+- **Reanalysis isn't station data.** ERA5 is a model-based reconstruction, so the scores
+  measure agreement with ERA5, not with thermometers.
+- **Short test period.** Two years is a small sample. Differences of a few hundredths
+  of a kelvin between models are within the noise.
+- **Coarse climatology.** The month × hour climatology steps at month boundaries.
+  A smoothed day-of-year climatology would be more accurate.
+- **Loss and metric weighting differ.** Training uses an unweighted MSE, while the
+  metrics are latitude-weighted.
+
+## Reproduce
+
+```bash
+conda activate era5            # or: pip install -r requirements.txt
+pytest                         # split, leakage and metric checks
+
+# quick local smoke test (3 months of training data, 2 epochs, 2 members)
+python -m scripts.prepare_data configs/small.yaml
+python train.py --config configs/small.yaml
+python evaluate.py --config configs/small.yaml     # -> results/small/
+```
+
+**The full run uses Google Colab with a GPU**, via `notebooks/colab.ipynb`. The notebook:
+- mounts Google Drive;
+- clones this repo;
+- caches the data on Drive;
+- trains the 5-member ensemble with checkpoints on Drive (re-running resumes);
+- writes `results/full/`.
+
+Copy `results/full/` back into the repo and commit it.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `configs/` | all settings: region, splits, model and training (`small` = local test, `full` = Colab) |
+| `scripts/prepare_data.py` | downloads the European subset and caches it as NetCDF |
+| `src/data.py` | loading, climatology, anomalies, normalisation (training stats only) |
+| `src/dataset.py` | PyTorch Dataset: 3 past steps in, t+24h t2m anomaly out |
+| `src/model.py` | the CNN |
+| `src/baselines.py` | persistence and climatology forecasts |
+| `src/metrics.py` | latitude-weighted RMSE, ACC, CRPS, spread-skill, rank histogram |
+| `train.py` | training with early stopping, checkpoints, resume and ensemble seeds |
+| `evaluate.py` | test-set scores, `metrics.md`/`.json`, plots |
+| `tests/` | pytest checks |
+| `notebooks/colab.ipynb` | thin Colab runner |
