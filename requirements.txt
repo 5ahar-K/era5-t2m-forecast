@@ -1,0 +1,11 @@
+xarray
+zarr
+gcsfs
+dask
+numpy
+pandas
+torch
+pyyaml
+matplotlib
+pytest
+netcdf4

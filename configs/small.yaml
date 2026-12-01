@@ -1,0 +1,9 @@
+# Quick local test: a few months only, runs on a laptop CPU.
+data:
+  url: gs://weatherbench2/datasets/era5/1959-2023_01_10-6h-240x121_equiangular_with_poles_conservative.zarr
+  lat: [35, 71]        # degrees north (store is ascending: low -> high)
+  lon: [-15, 40]       # degrees east, after converting to -180..180
+  train: ["2015-01-01", "2015-03-31"]
+  val:   ["2016-01-01", "2016-01-31"]
+  test:  ["2018-01-01", "2018-01-31"]
+  cache: data/era5_europe_small.nc

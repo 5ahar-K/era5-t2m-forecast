@@ -1,0 +1,20 @@
+# Environments
+.venv/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data (never commit; re-downloadable)
+data/
+*.zarr/
+*.nc
+
+# Models / checkpoints (large, change every run)
+checkpoints/
+*.pt
+*.pth
+
+# Notebooks
+.ipynb_checkpoints/
