@@ -67,8 +67,36 @@ how uncertain each forecast is?
 
 ### Full run (2018–2019 test set)
 
-> **To fill in after the Colab run:** replace this block with the contents of
-> `results/full/metrics.md`.
+The test period is 2018–2019: 2,914 forecasts of t2m at +24h, all scores latitude-weighted.
+
+| Forecast | RMSE (K) | ACC | CRPS (K) |
+|---|---|---|---|
+| Persistence | 2.244 | 0.720 | 1.547 |
+| Climatology | 3.223 | n/a | 2.372 |
+| CNN (single model, seed 0) | 1.604 | 0.848 | 1.134 |
+| **CNN ensemble (5 members)** | **1.562** | **0.855** | **0.970** |
+
+The ensemble's RMSE and ACC are those of the ensemble mean; its CRPS uses all members.
+The spread-skill ratio is **0.29**.
+
+**What this shows:**
+- **The CNN beats both baselines clearly.** The ensemble mean's RMSE is **30% lower than
+  persistence** (1.56 vs 2.24 K), and its anomaly correlation rises from 0.72 to 0.86.
+- **Averaging the 5 members helps a little with accuracy, and much more with CRPS.**
+  RMSE drops from 1.60 to 1.56 K, while CRPS drops from 1.13 to 0.97 K, which is 37%
+  better than persistence.
+- **The ensemble is badly over-confident.** A spread-skill ratio of 0.29 means its
+  spread is less than a third of its actual error. The U-shaped rank histogram says the
+  same thing: about 74% of the time, the truth falls outside the whole ensemble. Members
+  that differ only in seed agree too closely to be a useful uncertainty estimate. See
+  Limitations.
+- **Errors are lowest over the sea (under 1 K) and highest over land in northern and
+  eastern Europe** (2.5–3 K over Finland and northern Scandinavia). Sea surface
+  temperature changes slowly. Over land, especially in winter, clear-sky nights and
+  shifting cold air masses make temperature much harder to predict.
+- **The zig-zag in the persistence curve is the daily cycle.** Persistence at 24 h and
+  48 h copies the same time of day, so it scores much better than persistence at 12 h
+  or 36 h.
 
 | | |
 |---|---|
@@ -103,8 +131,6 @@ The spread-skill ratio is 0.25, so the ensemble is far too confident.
   the spread matches the actual errors; below 1 means over-confident.
 - **Rank histogram:** where the truth falls among the sorted members. Flat is
   calibrated; a U shape means too little spread.
-- **The zig-zag in the persistence curve:** that's the daily cycle. Persistence at 24 h
-  and 48 h copies the same time of day, so it beats persistence at 18 h or 30 h.
 
 ## Limitations
 
