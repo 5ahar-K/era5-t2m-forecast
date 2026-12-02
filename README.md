@@ -151,6 +151,26 @@ The spread-skill ratio is 0.25, so the ensemble is far too confident.
 - **Loss and metric weighting differ.** Training uses an unweighted MSE, while the
   metrics are latitude-weighted.
 
+## Possible next steps
+
+- **Fix the over-confident ensemble (spread-skill 0.29).**
+  - Cheapest: scale the ensemble spread by a factor fitted on the validation set
+    (about 3.4 here), with no retraining.
+  - Better: a model that predicts a mean and a variance, trained with a Gaussian
+    negative log-likelihood loss. Or perturb each member's input, so the members
+    differ by more than their seed.
+- **More lead times.** Train one model per lead (6 h to 72 h), or roll the model
+  forward step by step, so the model gets its own curve in the lead-time plot.
+- **Stronger model.** A U-Net or dilated convolutions for a larger receptive field,
+  which matters more at longer leads. Also try a latitude-weighted loss to match the
+  metrics.
+- **Extra inputs.** Orography, a land–sea mask, wind and humidity, so the model can
+  handle coasts and mountains.
+- **Smoother climatology.** A day-of-year climatology with a rolling window instead
+  of month × hour.
+- **Significance of the gains.** Bootstrap over days, or train more seeds, to put
+  error bars on the differences between models.
+
 ## Reproduce
 
 ```bash
