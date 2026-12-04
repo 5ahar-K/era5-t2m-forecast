@@ -154,8 +154,7 @@ The spread-skill ratio is 0.25, so the ensemble is far too confident.
 ## Possible next steps
 
 - **Fix the over-confident ensemble (spread-skill 0.29).**
-  - Cheapest: scale the ensemble spread by a factor fitted on the validation set
-    (about 3.4 here), with no retraining.
+  - Cheapest: scale the ensemble spread by a factor fitted on the validation set, with no retraining.
   - Better: a model that predicts a mean and a variance, trained with a Gaussian
     negative log-likelihood loss. Or perturb each member's input, so the members
     differ by more than their seed.
